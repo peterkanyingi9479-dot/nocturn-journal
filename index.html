@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nocturn — Journal</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Space+Mono:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0a0908;
+    --paper: #111010;
+    --surface: #161514;
+    --muted: #2a2826;
+    --fog: #3d3a37;
+    --ash: #7a7470;
+    --ghost: #b8b0a8;
+    --pale: #e8e2da;
+    --ember: #c4622d;
+    --ember-dim: #7a3d1e;
+    --candlelight: #f0c060;
+    --blood: #8b2020;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: var(--ink); color: var(--pale); font-family: 'Cormorant Garamond', serif; overflow: hidden; }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    background-size: 128px; pointer-events: none; z-index: 9999; opacity: 0.6;
+  }
+  body::after {
+    content: ''; position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.65) 100%);
+    pointer-events: none; z-index: 9998;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes flicker { 0%,100% { opacity:1; } 48% { opacity:0.87; } 74% { opacity:0.95; } }
+  @keyframes slideIn { from { opacity:0; transform:translateX(-8px); } to { opacity:1; transform:translateX(0); } }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+
+  /* ─── LOCK SCREEN ─── */
+  #lockScreen {
+    position: fixed; inset: 0; z-index: 10000;
+    background: var(--ink); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 20px;
+    animation: fadeIn 0.8s ease both;
+  }
+  #lockScreen.hidden { display: none; }
+  .lock-glyph { font-size: 44px; opacity: 0.35; animation: flicker 5s ease-in-out infinite; }
+  .lock-title { font-size: 30px; font-weight: 300; letter-spacing: 0.2em; text-transform: uppercase; }
+  .lock-sub { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--ash); letter-spacing: 0.2em; text-transform: uppercase; }
+  .pin-dots { display: flex; gap: 14px; }
+  .pin-dot { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--fog); background: transparent; transition: background 0.15s, border-color 0.15s; }
+  .pin-dot.filled { background: var(--ember); border-color: var(--ember); }
+  .pin-dot.error { background: var(--blood); border-color: var(--blood); }
+  .pin-keypad { display: grid; grid-template-columns: repeat(3, 60px); gap: 8px; }
+  .pin-key { width: 60px; height: 60px; background: var(--surface); border: 1px solid var(--muted); color: var(--pale); font-family: 'Space Mono', monospace; font-size: 18px; cursor: pointer; transition: all 0.15s; }
+  .pin-key:hover { background: var(--muted); border-color: var(--fog); }
+  .pin-key:active { background: var(--ember-dim); }
+  .pin-key.sm { font-size: 9px; letter-spacing: 0.1em; color: var(--ash); }
+  #lockErr { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--blood); letter-spacing: 0.12em; text-transform: uppercase; min-height: 14px; }
+  .lock-link { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--ember); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; text-decoration: underline; }
+  .lock-hint { font-family: 'Space Mono', monospace; font-size: 8px; color: var(--fog); letter-spacing: 0.12em; text-transform: uppercase; }
+
+  /* ─── MODAL ─── */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 8000; display: flex; align-items: center; justify-content: center; }
+  .modal-bg.hidden { display: none; }
+  .modal { background: var(--paper); border: 1px solid var(--muted); padding: 28px; width: 320px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-ttl { font-family: 'Space Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--pale); }
+  .modal-body { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--ash); letter-spacing: 0.08em; line-height: 1.7; }
+  .modal-row { display: flex; gap: 8px; justify-content: flex-end; }
+  .mbtn { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; padding: 8px 14px; border: 1px solid var(--fog); background: transparent; color: var(--ash); cursor: pointer; transition: all 0.2s; }
+  .mbtn:hover { border-color: var(--ember); color: var(--ember); }
+  .mbtn.pr { border-color: var(--ember-dim); color: var(--ember); }
+  .mbtn.pr:hover { background: var(--ember-dim); color: var(--candlelight); }
+
+  /* ─── APP ─── */
+  .app { display: grid; grid-template-columns: 272px 1fr; height: 100vh; animation: fadeIn 1.2s ease both; }
+
+  /* SIDEBAR */
+  .sidebar { background: var(--paper); border-right: 1px solid var(--muted); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  .sidebar::after { content:''; position:absolute; top:0; right:0; bottom:0; width:1px; background:linear-gradient(to bottom,transparent,var(--ember-dim) 40%,transparent); }
+
+  .logo { padding: 20px 18px 14px; border-bottom: 1px solid var(--muted); display: flex; align-items: center; justify-content: space-between; }
+  .logo-text { font-size: 22px; font-weight: 300; letter-spacing: 0.15em; text-transform: uppercase; animation: flicker 5s ease-in-out infinite; }
+  .logo-sub { font-family: 'Space Mono', monospace; font-size: 8px; color: var(--ash); letter-spacing: 0.18em; margin-top: 3px; text-transform: uppercase; }
+  .lock-ico { background: transparent; border: none; color: var(--ash); cursor: pointer; font-size: 16px; padding: 4px 6px; transition: color 0.2s; }
+  .lock-ico:hover { color: var(--ember); }
+
+  .search-wrap { padding: 10px 14px; border-bottom: 1px solid var(--muted); }
+  .search-inp { width: 100%; background: var(--surface); border: 1px solid var(--muted); color: var(--pale); font-family: 'Space Mono', monospace; font-size: 10px; padding: 7px 10px; letter-spacing: 0.07em; outline: none; transition: border-color 0.2s; caret-color: var(--ember); }
+  .search-inp:focus { border-color: var(--ember-dim); }
+  .search-inp::placeholder { color: var(--fog); }
+
+  .tag-bar { padding: 7px 14px; border-bottom: 1px solid var(--muted); display: flex; flex-wrap: wrap; gap: 4px; min-height: 34px; }
+  .tag-chip { font-family: 'Space Mono', monospace; font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px; border: 1px solid var(--fog); color: var(--ash); cursor: pointer; transition: all 0.15s; background: transparent; }
+  .tag-chip:hover { border-color: var(--ember-dim); color: var(--ember); }
+  .tag-chip.on { background: var(--ember-dim); border-color: var(--ember); color: var(--candlelight); }
+
+  .stabs { display: flex; border-bottom: 1px solid var(--muted); }
+  .stab { flex: 1; padding: 9px 4px; font-family: 'Space Mono', monospace; font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ash); background: transparent; border: none; cursor: pointer; transition: all 0.15s; border-bottom: 2px solid transparent; }
+  .stab:hover { color: var(--ghost); }
+  .stab.on { color: var(--ember); border-bottom-color: var(--ember); }
+
+  .new-btn-wrap { padding: 10px 14px 4px; }
+  .new-btn { width: 100%; padding: 9px 14px; background: transparent; border: 1px solid var(--ember-dim); color: var(--ember); font-family: 'Space Mono', monospace; font-size: 10px; letter-spacing: 0.13em; text-transform: uppercase; cursor: pointer; transition: all 0.2s; text-align: left; }
+  .new-btn:hover { background: var(--ember-dim); color: var(--candlelight); border-color: var(--ember); }
+  .new-btn::before { content: '+ '; }
+
+  .elist { flex: 1; overflow-y: auto; padding: 4px 0; }
+  .elist::-webkit-scrollbar { width: 2px; }
+  .elist::-webkit-scrollbar-thumb { background: var(--fog); }
+
+  .eitem { padding: 11px 18px; cursor: pointer; border-left: 2px solid transparent; transition: all 0.15s; animation: slideIn 0.3s ease both; }
+  .eitem:hover { background: var(--surface); border-left-color: var(--fog); }
+  .eitem.on { background: var(--surface); border-left-color: var(--ember); }
+  .edate { font-family: 'Space Mono', monospace; font-size: 8px; color: var(--ash); letter-spacing: 0.08em; margin-bottom: 4px; text-transform: uppercase; }
+  .etitle { font-size: 14px; color: var(--ghost); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+  .eitem.on .etitle { color: var(--pale); }
+  .epreview { font-size: 12px; color: var(--fog); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
+  .etags { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+  .etag { font-family: 'Space Mono', monospace; font-size: 7px; letter-spacing: 0.06em; text-transform: uppercase; padding: 1px 5px; border: 1px solid var(--fog); color: var(--fog); }
+  .no-results { padding: 20px 18px; font-family: 'Space Mono', monospace; font-size: 9px; color: var(--fog); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  /* Calendar */
+  #calPanel { flex: 1; overflow-y: auto; padding: 12px 14px; display: none; }
+  #calPanel.on { display: block; }
+  .cal-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .cal-month { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ghost); }
+  .cal-nav { background: transparent; border: none; color: var(--ash); cursor: pointer; font-size: 14px; padding: 2px 6px; transition: color 0.2s; }
+  .cal-nav:hover { color: var(--ember); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .cdlbl { font-family: 'Space Mono', monospace; font-size: 7px; color: var(--fog); text-align: center; padding: 3px 0; letter-spacing: 0.04em; text-transform: uppercase; }
+  .cday { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-family: 'Space Mono', monospace; font-size: 9px; color: var(--fog); cursor: pointer; transition: all 0.15s; position: relative; }
+  .cday:hover { color: var(--pale); background: var(--surface); }
+  .cday.has::after { content: ''; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); width: 3px; height: 3px; border-radius: 50%; background: var(--ember-dim); }
+  .cday.has { color: var(--ghost); }
+  .cday.today { color: var(--ember); }
+  .cday.emp { cursor: default; pointer-events: none; }
+
+  /* Sidebar footer */
+  .sfooter { padding: 10px 18px; border-top: 1px solid var(--muted); display: flex; flex-direction: column; gap: 9px; }
+  .mood-row { display: flex; gap: 6px; align-items: center; }
+  .row-lbl { font-family: 'Space Mono', monospace; font-size: 8px; color: var(--ash); letter-spacing: 0.12em; text-transform: uppercase; margin-right: 4px; min-width: 40px; }
+  .mdot { width: 10px; height: 10px; border-radius: 50%; cursor: pointer; transition: transform 0.2s, opacity 0.2s; opacity: 0.5; border: 1px solid transparent; }
+  .mdot:hover, .mdot.on { opacity: 1; transform: scale(1.3); }
+  .mdot.on { border-color: var(--pale); }
+  .mdot.d1 { background: #4a6fa5; }
+  .mdot.d2 { background: #6b8f71; }
+  .mdot.d3 { background: var(--ash); }
+  .mdot.d4 { background: var(--ember); }
+  .mdot.d5 { background: var(--blood); }
+  .amb-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .abtn { font-family: 'Space Mono', monospace; font-size: 8px; padding: 3px 7px; background: transparent; border: 1px solid var(--fog); color: var(--ash); cursor: pointer; transition: all 0.2s; letter-spacing: 0.04em; }
+  .abtn:hover { border-color: var(--ember-dim); color: var(--ember); }
+  .abtn.on { background: var(--ember-dim); border-color: var(--ember); color: var(--candlelight); }
+
+  /* EDITOR */
+  .editor-pane { display: flex; flex-direction: column; background: var(--surface); overflow: hidden; }
+  .editor-hd { padding: 22px 44px 0; }
+  .editor-ds { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--ember); letter-spacing: 0.13em; text-transform: uppercase; margin-bottom: 10px; }
+  .editor-title { background: transparent; border: none; outline: none; font-family: 'Cormorant Garamond', serif; font-size: 36px; font-weight: 300; color: var(--pale); width: 100%; line-height: 1.1; caret-color: var(--ember); }
+  .editor-title::placeholder { color: var(--fog); font-style: italic; }
+
+  .tagger { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 44px 0; }
+  .ctag { font-family: 'Space Mono', monospace; font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border: 1px solid var(--ember-dim); color: var(--ember); display: flex; align-items: center; gap: 4px; }
+  .rtag { cursor: pointer; color: var(--ash); transition: color 0.15s; }
+  .rtag:hover { color: var(--blood); }
+  .taginp { background: transparent; border: none; outline: none; font-family: 'Space Mono', monospace; font-size: 8px; color: var(--ghost); letter-spacing: 0.08em; caret-color: var(--ember); width: 80px; }
+  .taginp::placeholder { color: var(--fog); }
+
+  .divider { height: 1px; margin: 14px 44px; background: linear-gradient(to right, var(--muted), transparent); }
+  .editor-body { flex: 1; padding: 0 44px 20px; overflow-y: auto; }
+  .editor-body::-webkit-scrollbar { width: 2px; }
+  .editor-body::-webkit-scrollbar-thumb { background: var(--fog); }
+  .editor-ta { background: transparent; border: none; outline: none; font-family: 'Cormorant Garamond', serif; font-size: 19px; font-weight: 300; line-height: 1.9; color: var(--ghost); width: 100%; min-height: 100%; resize: none; caret-color: var(--ember); letter-spacing: 0.01em; }
+  .editor-ta::placeholder { color: var(--fog); font-style: italic; }
+
+  .editor-ft { display: flex; align-items: center; justify-content: space-between; padding: 10px 44px; border-top: 1px solid var(--muted); gap: 12px; flex-wrap: wrap; }
+  .wc { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--fog); letter-spacing: 0.08em; text-transform: uppercase; }
+  .si { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--ash); letter-spacing: 0.1em; text-transform: uppercase; display: flex; align-items: center; gap: 6px; transition: color 0.3s; }
+  .sdot { width: 5px; height: 5px; border-radius: 50%; background: var(--fog); transition: background 0.3s; }
+  .si.ok .sdot { background: #4a6f4a; }
+  .si.ok { color: #4a6f4a; }
+  .delbtn { background: transparent; border: none; color: var(--fog); font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; padding: 4px 8px; transition: color 0.2s; }
+  .delbtn:hover { color: var(--blood); }
+
+  .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 48px; }
+  .eg { font-size: 48px; opacity: 0.3; font-style: italic; }
+  .et { font-size: 18px; font-style: italic; color: var(--ash); font-weight: 300; }
+  .es { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fog); }
+
+  .hidden { display: none !important; }
+  mark { background: var(--ember-dim); color: var(--candlelight); padding: 0 1px; border-radius: 1px; }
+</style>
+</head>
+<body>
+
+<!-- LOCK -->
+<div id="lockScreen">
+  <div class="lock-glyph">⌬</div>
+  <div class="lock-title">Nocturn</div>
+  <div class="lock-sub">Enter PIN to continue</div>
+  <div class="pin-dots" id="pdots">
+    <div class="pin-dot" id="pd0"></div><div class="pin-dot" id="pd1"></div>
+    <div class="pin-dot" id="pd2"></div><div class="pin-dot" id="pd3"></div>
+  </div>
+  <div id="lockErr"></div>
+  <div class="pin-keypad">
+    <button class="pin-key" onclick="pp('1')">1</button><button class="pin-key" onclick="pp('2')">2</button><button class="pin-key" onclick="pp('3')">3</button>
+    <button class="pin-key" onclick="pp('4')">4</button><button class="pin-key" onclick="pp('5')">5</button><button class="pin-key" onclick="pp('6')">6</button>
+    <button class="pin-key" onclick="pp('7')">7</button><button class="pin-key" onclick="pp('8')">8</button><button class="pin-key" onclick="pp('9')">9</button>
+    <button class="pin-key sm" onclick="pclr()">CLR</button><button class="pin-key" onclick="pp('0')">0</button><button class="pin-key sm" onclick="pbk()">⌫</button>
+  </div>
+  <div class="lock-hint" id="lhint">Default PIN: 1234</div>
+  <div class="lock-link" onclick="openCPModal()">Change PIN</div>
+</div>
+
+<!-- CHANGE PIN MODAL -->
+<div class="modal-bg hidden" id="cpModal">
+  <div class="modal">
+    <div class="modal-ttl">Change PIN</div>
+    <div class="modal-body" id="cpSub">Enter your current PIN.</div>
+    <div class="pin-dots" id="mpdots" style="display:flex;gap:14px;justify-content:center;">
+      <div class="pin-dot" id="mpd0"></div><div class="pin-dot" id="mpd1"></div>
+      <div class="pin-dot" id="mpd2"></div><div class="pin-dot" id="mpd3"></div>
+    </div>
+    <div class="pin-keypad" style="margin:0 auto;">
+      <button class="pin-key" onclick="mp('1')">1</button><button class="pin-key" onclick="mp('2')">2</button><button class="pin-key" onclick="mp('3')">3</button>
+      <button class="pin-key" onclick="mp('4')">4</button><button class="pin-key" onclick="mp('5')">5</button><button class="pin-key" onclick="mp('6')">6</button>
+      <button class="pin-key" onclick="mp('7')">7</button><button class="pin-key" onclick="mp('8')">8</button><button class="pin-key" onclick="mp('9')">9</button>
+      <button class="pin-key sm" onclick="mpclr()">CLR</button><button class="pin-key" onclick="mp('0')">0</button><button class="pin-key sm" onclick="mpbk()">⌫</button>
+    </div>
+    <div id="cpErr" style="font-family:'Space Mono',monospace;font-size:9px;color:var(--blood);letter-spacing:0.1em;text-transform:uppercase;min-height:14px;"></div>
+    <div class="modal-row"><button class="mbtn" onclick="closeCPModal()">Cancel</button></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app hidden" id="app">
+  <aside class="sidebar">
+    <div class="logo">
+      <div>
+        <div class="logo-text">Nocturn</div>
+        <div class="logo-sub">Private Journal</div>
+      </div>
+      <button class="lock-ico" title="Lock" onclick="lockApp()">🔒</button>
+    </div>
+    <div class="search-wrap">
+      <input class="search-inp" id="searchInp" placeholder="Search entries…" oninput="onSearch()" />
+    </div>
+    <div class="tag-bar" id="tagBar"></div>
+    <div class="stabs">
+      <button class="stab on" id="stab0" onclick="setTab('list')">Entries</button>
+      <button class="stab" id="stab1" onclick="setTab('cal')">Calendar</button>
+    </div>
+    <div id="listPanel">
+      <div class="new-btn-wrap"><button class="new-btn" onclick="newEntry()">New Entry</button></div>
+      <div class="elist" id="elist"></div>
+    </div>
+    <div id="calPanel"></div>
+    <div class="sfooter">
+      <div class="mood-row">
+        <span class="row-lbl">Mood</span>
+        <div class="mdot d1" title="Melancholic" onclick="setMood(this,'d1')"></div>
+        <div class="mdot d2" title="Calm" onclick="setMood(this,'d2')"></div>
+        <div class="mdot d3" title="Neutral" onclick="setMood(this,'d3')"></div>
+        <div class="mdot d4" title="Restless" onclick="setMood(this,'d4')"></div>
+        <div class="mdot d5" title="Anguished" onclick="setMood(this,'d5')"></div>
+      </div>
+      <div class="amb-row">
+        <span class="row-lbl">Sound</span>
+        <button class="abtn" id="aRain" onclick="toggleAmb('rain')">Rain</button>
+        <button class="abtn" id="aFire" onclick="toggleAmb('fire')">Fire</button>
+        <button class="abtn" id="aWind" onclick="toggleAmb('wind')">Wind</button>
+        <button class="abtn" id="aDeep" onclick="toggleAmb('deep')">Deep</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="editor-pane">
+    <div class="empty-state" id="emptyState">
+      <div class="eg">∅</div>
+      <div class="et">Nothing written yet.</div>
+      <div class="es">Begin a new entry to break the silence</div>
+    </div>
+    <div id="edContent" class="hidden" style="display:flex;flex-direction:column;height:100%;">
+      <div class="editor-hd">
+        <div class="editor-ds" id="edDs"></div>
+        <input class="editor-title" id="edTitle" placeholder="Untitled…" oninput="onEdit()" />
+      </div>
+      <div class="tagger" id="tagger"></div>
+      <div class="divider"></div>
+      <div class="editor-body">
+        <textarea class="editor-ta" id="edBody" placeholder="Let the darkness speak…" oninput="onEdit()"></textarea>
+      </div>
+      <div class="editor-ft">
+        <span class="wc" id="wc">0 words</span>
+        <span class="si" id="si"><span class="sdot"></span><span id="stxt">unsaved</span></span>
+        <button class="delbtn" onclick="delEntry()">Delete Entry</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ─── AUDIO ───
+let actx = null, ambNode = null, activeAmb = null;
+function getCtx() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function makeNoise(c, lo, hi) {
+  const buf = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+  const lpf = c.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = lo;
+  const hpf = c.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = hi;
+  const g = c.createGain(); g.gain.value = 0;
+  src.connect(lpf); lpf.connect(hpf); hpf.connect(g); g.connect(c.destination);
+  src.start();
+  return { src, g };
+}
+function toggleAmb(name) {
+  if (activeAmb === name) { stopAmb(); return; }
+  stopAmb();
+  try {
+    const c = getCtx();
+    let nodes;
+    if (name === 'rain') {
+      nodes = makeNoise(c, 1400, 380);
+      nodes.g.gain.setTargetAtTime(0.2, c.currentTime, 0.5);
+    } else if (name === 'fire') {
+      nodes = makeNoise(c, 550, 0);
+      nodes.g.gain.setTargetAtTime(0.15, c.currentTime, 0.8);
+      const lfo = c.createOscillator(); lfo.frequency.value = 2.5;
+      const lg = c.createGain(); lg.gain.value = 0.045;
+      lfo.connect(lg); lg.connect(nodes.g.gain); lfo.start();
+      nodes.lfo = lfo;
+    } else if (name === 'wind') {
+      const buf = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 280; bp.Q.value = 0.4;
+      const g = c.createGain(); g.gain.value = 0;
+      const lfo = c.createOscillator(); lfo.frequency.value = 0.12;
+      const lg = c.createGain(); lg.gain.value = 0.07;
+      lfo.connect(lg); lg.connect(g.gain); lfo.start();
+      src.connect(bp); bp.connect(g); g.connect(c.destination); src.start();
+      g.gain.setTargetAtTime(0.13, c.currentTime, 1.2);
+      nodes = { src, g, lfo };
+    } else if (name === 'deep') {
+      const o1 = c.createOscillator(); o1.type = 'sine'; o1.frequency.value = 55;
+      const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = 58;
+      const g = c.createGain(); g.gain.value = 0;
+      o1.connect(g); o2.connect(g); g.connect(c.destination);
+      o1.start(); o2.start();
+      g.gain.setTargetAtTime(0.13, c.currentTime, 1.5);
+      nodes = { src: o1, o2, g };
+    }
+    ambNode = nodes; activeAmb = name;
+    document.getElementById('a' + name.charAt(0).toUpperCase() + name.slice(1)).classList.add('on');
+  } catch(e) { console.warn(e); }
+}
+function stopAmb() {
+  if (!ambNode) return;
+  const c = actx;
+  try {
+    ambNode.g.gain.setTargetAtTime(0, c.currentTime, 0.4);
+    const n = ambNode;
+    setTimeout(() => {
+      try { n.src.stop(); } catch(e){}
+      try { if(n.o2) n.o2.stop(); } catch(e){}
+      try { if(n.lfo) n.lfo.stop(); } catch(e){}
+    }, 1200);
+  } catch(e){}
+  document.querySelectorAll('.abtn').forEach(b => b.classList.remove('on'));
+  ambNode = null; activeAmb = null;
+}
+
+// ─── DATA ───
+let entries = JSON.parse(localStorage.getItem('nocturn') || '[]');
+let cur = null, saveT = null, filterTag = null, q = '', tab = 'list';
+let cY = new Date().getFullYear(), cM = new Date().getMonth();
+
+function save() { localStorage.setItem('nocturn', JSON.stringify(entries)); }
+
+// ─── PIN ───
+let pbuf = '', cpStage = 'old', cpNew = '', mpbuf = '';
+function getPin() { return localStorage.getItem('nocturn_pin') || '1234'; }
+function setPin(p) { localStorage.setItem('nocturn_pin', p); }
+
+function updDots(buf, ids) {
+  for (let i = 0; i < 4; i++) {
+    const d = document.getElementById(ids[i]);
+    d.classList.toggle('filled', i < buf.length);
+    d.classList.remove('error');
+  }
+}
+function flashErr(ids) {
+  ids.forEach(id => { const d = document.getElementById(id); d.classList.remove('filled'); d.classList.add('error'); });
+  setTimeout(() => ids.forEach(id => document.getElementById(id).classList.remove('error')), 600);
+  const wrap = document.getElementById(ids[0]).parentElement;
+  wrap.style.animation = 'shake 0.4s ease';
+  setTimeout(() => wrap.style.animation = '', 400);
+}
+
+const lockIds = ['pd0','pd1','pd2','pd3'];
+const modalIds = ['mpd0','mpd1','mpd2','mpd3'];
+
+function pp(d) {
+  if (pbuf.length >= 4) return;
+  pbuf += d; updDots(pbuf, lockIds);
+  if (pbuf.length === 4) setTimeout(() => {
+    if (pbuf === getPin()) {
+      document.getElementById('lockScreen').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      document.getElementById('lhint').textContent = '';
+      pbuf = ''; updDots('', lockIds);
+      document.getElementById('lockErr').textContent = '';
+    } else {
+      flashErr(lockIds);
+      document.getElementById('lockErr').textContent = 'Incorrect PIN';
+      pbuf = '';
+    }
+  }, 100);
+}
+function pclr() { pbuf = ''; updDots('', lockIds); document.getElementById('lockErr').textContent = ''; }
+function pbk() { pbuf = pbuf.slice(0,-1); updDots(pbuf, lockIds); }
+
+function lockApp() {
+  stopAmb();
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('lockScreen').classList.remove('hidden');
+  pbuf = ''; updDots('', lockIds);
+  document.getElementById('lockErr').textContent = '';
+}
+
+function openCPModal() {
+  mpbuf = ''; cpStage = 'old'; cpNew = '';
+  document.getElementById('cpSub').textContent = 'Enter your current PIN.';
+  document.getElementById('cpErr').textContent = '';
+  updDots('', modalIds);
+  document.getElementById('cpModal').classList.remove('hidden');
+}
+function closeCPModal() { document.getElementById('cpModal').classList.add('hidden'); }
+
+function mp(d) {
+  if (mpbuf.length >= 4) return;
+  mpbuf += d; updDots(mpbuf, modalIds);
+  if (mpbuf.length === 4) setTimeout(() => {
+    if (cpStage === 'old') {
+      if (mpbuf === getPin()) { cpStage = 'new'; mpbuf = ''; updDots('', modalIds); document.getElementById('cpSub').textContent = 'Enter new PIN.'; document.getElementById('cpErr').textContent = ''; }
+      else { flashErr(modalIds); document.getElementById('cpErr').textContent = 'Wrong PIN'; mpbuf = ''; }
+    } else if (cpStage === 'new') {
+      cpNew = mpbuf; cpStage = 'confirm'; mpbuf = ''; updDots('', modalIds); document.getElementById('cpSub').textContent = 'Confirm new PIN.'; document.getElementById('cpErr').textContent = '';
+    } else {
+      if (mpbuf === cpNew) { setPin(cpNew); closeCPModal(); }
+      else { flashErr(modalIds); document.getElementById('cpErr').textContent = "PINs don't match"; cpStage = 'new'; mpbuf = ''; cpNew = ''; setTimeout(() => { document.getElementById('cpSub').textContent = 'Enter new PIN.'; updDots('', modalIds); document.getElementById('cpErr').textContent = ''; }, 700); }
+    }
+  }, 100);
+}
+function mpclr() { mpbuf = ''; updDots('', modalIds); document.getElementById('cpErr').textContent = ''; }
+function mpbk() { mpbuf = mpbuf.slice(0,-1); updDots(mpbuf, modalIds); }
+
+// ─── TAGS ───
+function allTags() {
+  const s = new Set();
+  entries.forEach(e => (e.tags||[]).forEach(t => s.add(t)));
+  return [...s].sort();
+}
+function renderTagBar() {
+  const bar = document.getElementById('tagBar');
+  const tags = allTags();
+  bar.innerHTML = '';
+  tags.forEach(t => {
+    const c = document.createElement('div');
+    c.className = 'tag-chip' + (filterTag === t ? ' on' : '');
+    c.textContent = t;
+    c.onclick = () => { filterTag = filterTag === t ? null : t; renderTagBar(); renderList(); };
+    bar.appendChild(c);
+  });
+}
+function renderTagger(e) {
+  const te = document.getElementById('tagger');
+  te.innerHTML = '';
+  (e.tags||[]).forEach(t => {
+    const sp = document.createElement('span');
+    sp.className = 'ctag';
+    sp.innerHTML = `${t} <span class="rtag" onclick="rmTag('${t}')">×</span>`;
+    te.appendChild(sp);
+  });
+  const inp = document.createElement('input');
+  inp.className = 'taginp'; inp.placeholder = '+ tag';
+  inp.onkeydown = ev => {
+    if ((ev.key === 'Enter' || ev.key === ',') && inp.value.trim()) {
+      ev.preventDefault();
+      addTag(inp.value.trim().toLowerCase().replace(/[^a-z0-9-]/g,''));
+      inp.value = '';
+    }
+    if (ev.key === 'Backspace' && !inp.value && (e.tags||[]).length) rmTag(e.tags[e.tags.length-1]);
+  };
+  te.appendChild(inp);
+}
+function addTag(t) {
+  if (!cur || !t) return;
+  const e = entries.find(x => x.id === cur); if (!e) return;
+  if (!e.tags) e.tags = [];
+  if (!e.tags.includes(t)) { e.tags.push(t); save(); renderTagger(e); renderTagBar(); renderList(); }
+}
+function rmTag(t) {
+  const e = entries.find(x => x.id === cur); if (!e) return;
+  e.tags = (e.tags||[]).filter(x => x !== t);
+  save(); renderTagger(e); renderTagBar(); renderList();
+}
+
+// ─── CALENDAR ───
+function setTab(t) {
+  tab = t;
+  document.getElementById('stab0').classList.toggle('on', t === 'list');
+  document.getElementById('stab1').classList.toggle('on', t === 'cal');
+  document.getElementById('listPanel').style.display = t === 'list' ? '' : 'none';
+  const cp = document.getElementById('calPanel');
+  if (t === 'cal') { cp.classList.add('on'); renderCal(); } else cp.classList.remove('on');
+}
+function renderCal() {
+  const panel = document.getElementById('calPanel');
+  const MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const today = new Date();
+  const fd = new Date(cY, cM, 1).getDay();
+  const dim = new Date(cY, cM+1, 0).getDate();
+  const eDates = new Set();
+  entries.forEach(e => { const d = new Date(e.created); if (d.getFullYear()===cY && d.getMonth()===cM) eDates.add(d.getDate()); });
+  let html = `<div class="cal-hd"><button class="cal-nav" onclick="calNav(-1)">‹</button><div class="cal-month">${MN[cM]} ${cY}</div><button class="cal-nav" onclick="calNav(1)">›</button></div><div class="cal-grid">`;
+  ['S','M','T','W','T','F','S'].forEach(l => html += `<div class="cdlbl">${l}</div>`);
+  for (let i = 0; i < fd; i++) html += `<div class="cday emp"></div>`;
+  for (let d = 1; d <= dim; d++) {
+    const isT = d===today.getDate() && cM===today.getMonth() && cY===today.getFullYear();
+    const has = eDates.has(d);
+    html += `<div class="cday${isT?' today':''}${has?' has':''}" onclick="calClick(${d})">${d}</div>`;
+  }
+  html += '</div>';
+  panel.innerHTML = html;
+}
+function calNav(dir) {
+  cM += dir;
+  if (cM > 11) { cM = 0; cY++; } if (cM < 0) { cM = 11; cY--; }
+  renderCal();
+}
+function calClick(d) {
+  const m = [...entries].sort((a,b) => new Date(b.created)-new Date(a.created)).find(e => { const dd = new Date(e.created); return dd.getDate()===d && dd.getMonth()===cM && dd.getFullYear()===cY; });
+  if (m) { loadEntry(m.id); setTab('list'); }
+}
+
+// ─── SEARCH ───
+function onSearch() { q = document.getElementById('searchInp').value.toLowerCase(); renderList(); }
+function hl(text, query) {
+  if (!query) return text;
+  return text.replace(new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi'), m => `<mark>${m}</mark>`);
+}
+
+// ─── LIST ───
+function filtered() {
+  let l = [...entries].sort((a,b) => new Date(b.created)-new Date(a.created));
+  if (filterTag) l = l.filter(e => (e.tags||[]).includes(filterTag));
+  if (q) l = l.filter(e => (e.title||'').toLowerCase().includes(q) || (e.body||'').toLowerCase().includes(q));
+  return l;
+}
+function renderList() {
+  const el = document.getElementById('elist'); el.innerHTML = '';
+  const fl = filtered();
+  if (!fl.length) { el.innerHTML = `<div class="no-results">No entries found</div>`; return; }
+  fl.forEach((e, i) => {
+    const div = document.createElement('div');
+    div.className = 'eitem' + (e.id === cur ? ' on' : '');
+    div.style.animationDelay = (i * 0.03) + 's';
+    div.onclick = () => loadEntry(e.id);
+    const tgs = (e.tags||[]).map(t => `<span class="etag">${t}</span>`).join('');
+    div.innerHTML = `<div class="edate">${sd(e.created)}</div><div class="etitle">${hl(e.title||'Untitled',q)}</div><div class="epreview">${hl((e.body||'').slice(0,60)||'…',q)}</div>${tgs?`<div class="etags">${tgs}</div>`:''}`;
+    el.appendChild(div);
+  });
+}
+
+function loadEntry(id) {
+  cur = id;
+  const e = entries.find(x => x.id === id); if (!e) return;
+  document.getElementById('emptyState').classList.add('hidden');
+  const ec = document.getElementById('edContent');
+  ec.classList.remove('hidden'); ec.style.display = 'flex';
+  document.getElementById('edDs').textContent = fmtDate(e.created);
+  document.getElementById('edTitle').value = e.title || '';
+  document.getElementById('edBody').value = e.body || '';
+  updWC(e.body||''); setSaved(true);
+  renderTagger(e); renderList();
+  document.querySelectorAll('.mdot').forEach(d => d.classList.remove('on'));
+  if (e.mood) { const d = document.querySelector('.mdot.' + e.mood); if (d) d.classList.add('on'); }
+}
+
+function newEntry() {
+  const id = 'e_' + Date.now();
+  entries.unshift({ id, title:'', body:'', created:new Date().toISOString(), mood:null, tags:[] });
+  save(); loadEntry(id);
+}
+
+function onEdit() {
+  if (!cur) return;
+  const e = entries.find(x => x.id === cur); if (!e) return;
+  e.title = document.getElementById('edTitle').value;
+  e.body = document.getElementById('edBody').value;
+  updWC(e.body); setSaved(false);
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { save(); renderList(); setSaved(true); }, 800);
+}
+
+function updWC(t) {
+  const w = t.trim() ? t.trim().split(/\s+/).length : 0;
+  document.getElementById('wc').textContent = w + (w===1?' word':' words');
+}
+function setSaved(ok) {
+  const el = document.getElementById('si');
+  el.classList.toggle('ok', ok);
+  document.getElementById('stxt').textContent = ok ? 'saved' : 'unsaved';
+}
+function delEntry() {
+  if (!cur || !confirm('Delete this entry forever?')) return;
+  entries = entries.filter(x => x.id !== cur); cur = null;
+  save();
+  document.getElementById('emptyState').classList.remove('hidden');
+  document.getElementById('edContent').classList.add('hidden');
+  renderList(); renderTagBar();
+}
+function setMood(dot, cls) {
+  document.querySelectorAll('.mdot').forEach(d => d.classList.remove('on'));
+  dot.classList.add('on');
+  if (!cur) return;
+  const e = entries.find(x => x.id === cur); if (e) { e.mood = cls; save(); }
+}
+
+// ─── UTILS ───
+function fmtDate(iso) { return new Date(iso).toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).toUpperCase(); }
+function sd(iso) { return new Date(iso).toLocaleDateString('en-US',{month:'short',day:'numeric'}).toUpperCase(); }
+
+// ─── INIT ───
+renderList(); renderTagBar();
+if (entries.length > 0) loadEntry(entries[0].id);
+</script>
+</body>
+</html>
